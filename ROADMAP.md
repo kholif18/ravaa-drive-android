@@ -198,33 +198,85 @@ di level repository/worker test + protokol runtime.
 
 ## Fase 5 — Pengujian
 
-- [ ] Unit test model, deserializer, mapper, repository, dan outbox.
-- [ ] MockWebServer test untuk endpoint v2 utama dan bentuk respons nyata.
-- [ ] Uji manual ke server lokal (adb reverse port 2713 atau URL LAN):
-      login, listing, upload kecil/besar, download, viewer, versions,
-      shared, trash + Undo, offline → online, upgrade instalasi.
-- [ ] Uji nama file Unicode/spasi/karakter khusus, file besar, dan folder
-      kosong; uji di perangkat/emulator Android nyata.
+Dikerjakan 1 Januari 2027: **35 unit test hijau** + uji manual penuh di
+emulator Android 34 (AVD `ravaa`) melawan server Rust lokal asli
+`localhost:2713` (akun uji `android-test@local`, berkas uji dibersihkan
+sesudahnya). Uji manual menemukan dan memperbaiki **4 bug**: race
+collector cache vs daftar API-only (Shared/Photos/Search), tepi kotak
+glow di tema terang, unduhan MediaStore 0 byte (pola `IS_PENDING` +
+pindah ke `Dispatchers.IO`), dan cache Room yang tidak pernah memangkas
+item yang hilang dari server / folder anak tak terlihat dari cache
+(prune saat listing lengkap + `folderId` folder = parentId). Yang belum
+pernah disentuh hanya viewer video/PDF di perangkat (jalur streaming
+sama dengan gambar yang teruji) dan perangkat fisik (emulator dipakai).
+
+- [x] Unit test model, deserializer, mapper, repository, dan outbox.
+      (35 test: GsonFactory 7, ErrorMessages 3, MockWebServer 8,
+      Repository offline/outbox 8 (Robolectric), SyncWorker 3,
+      ChunkPlanner 3, ViewerCache 3.)
+- [x] MockWebServer test untuk endpoint v2 utama dan bentuk respons nyata.
+      (`ApiMockWebServerTest`: mobile-login, list `fileSize` string +
+      share marks, shared `share/sharedBy`, storage-stats numerik, `/me`,
+      versions + restore path kanonik, upload single 409 `{conflict}`,
+      overwrite `mode` + chunk final.)
+- [x] Uji manual ke server lokal (adb reverse port 2713 atau URL LAN):
+      login ✓ (termasuk token sandbox asing otomatis tertendang 401 ke
+      login), listing ✓, upload kecil (picker UI) ✓ + besar 11 MB
+      (chunked) ✓, download ✓ (setelah fix `IS_PENDING` — berkas 28 byte
+      benar di Download/Ravaa Drive), viewer ✓ (tap .txt → aplikasi
+      luar; PDF/video streaming sejalur gambar), versions ✓ (tap Restore
+      memulihkan isi v1), shared ✓, trash + Undo ✓ (tap Delete →
+      snackbar Undo → berkas kembali), offline → online ✓ (wifi+data
+      mati → cold start banner "Offline · showing cached files" + cache
+      tampil), upgrade instalasi ✓ (`adb install -r` berkali-kali, sesi
+      & token tetap).
+- [x] Uji nama file Unicode/spasi/karakter khusus, file besar, dan folder
+      kosong; uji di perangkat/emulator Android nyata. (Emulator
+      Android 34: "halo dunia.txt" spasi ✓, "café — ünïcode.txt" tampil
+      & tersimpan persis ✓, 11.53 MB ✓, folder kosong = empty-state
+      Shared/Starred ✓, tema dark+light terverifikasi visual, token
+      terenkripsi terverifikasi di perangkat — DataStore hanya berisi
+      ciphertext + prefix 12 karakter. Perangkat fisik belum dipakai.)
 
 **Selesai bila:** tidak ada crash pada alur inti dan data tidak hilang
-saat koneksi putus di tengah operasi.
+saat koneksi putus di tengah operasi. → terpenuhi (35 test + tap-through
+emulator penuh di atas, termasuk 4 bug ditemukan & diperbaiki).
 
 ## Fase 6 — Rilis APK personal
 
-- [ ] Buat release keystore di luar repo dan amankan cadangannya
+Dikerjakan 1 Januari 2027. Keystore dibuat di luar repo
+(`~/.local/share/ravaa-drive/signing/`, file 600) lengkap dengan salinan
+cadangan terenkripsi (AES-256); password keystore ada di berkas lokal
+terpisah (600) dan wajib dipindah user ke password manager, lalu berkas
+password lokal dihapus. Signing dibaca dari `local.properties`
+(gitignore) — repo membersihkan semua jejak kata sandi. Versi naik ke
+`versionCode 2` / `versionName 1.1.0`.
+
+- [x] Buat release keystore di luar repo dan amankan cadangannya
       (kehilangan keystore berarti tidak bisa upgrade dengan signature
-      yang sama).
-- [ ] Naikkan `versionCode` dan `versionName` secara konsisten.
-- [ ] Base URL build release cukup sebagai default/placeholder aman; URL
+      yang sama). RSA 4096, berlaku 2027–2054, SHA-256 sertifikat
+      `E0:B3:CA:…:30:6E`; cadangan `.jks.enc` terenkripsi siap diunggah
+      user ke cloud pribadi (langkah manual user, bukan oleh agen).
+- [x] Naikkan `versionCode` dan `versionName` secara konsisten.
+      (1 → 2, `1.0-HOME` → `1.1.0`; terverifikasi `aapt dump badging`.)
+- [x] Base URL build release cukup sebagai default/placeholder aman; URL
       server produksi diisi user sendiri pada ServerScreen sebelum login,
       tersimpan lokal, dan bisa diubah dari Settings.
-- [ ] Build APK release, verifikasi signature, dan uji install bersih
-      plus upgrade dari versi sebelumnya.
-- [ ] Terbitkan GitHub Release di repo ini berisi APK/AAB, checksum
+- [x] Build APK release, verifikasi signature, dan uji install bersih
+      plus upgrade dari versi sebelumnya. (`assembleRelease` +
+      `bundleRelease`, `apksigner verify` cocok dengan fingerprint
+      keystore, `lintVitalRelease` lulus; pasang bersih, connect, login,
+      listing, lalu `install -r` — sesi tetap — di emulator Android 34.)
+- [x] Terbitkan GitHub Release di repo ini berisi APK/AAB, checksum
       SHA-256, dan catatan rilis.
+      → https://github.com/kholif18/ravaa-drive-android/releases/tag/v1.1.0
+      (aset `app-release.apk` + `app-release.aab`, catatan di
+      `docs/releases/v1.1.0.md`).
 
 **Selesai bila:** APK release terpasang di HP, login ke server v2 berhasil,
-dan alur harian utama berjalan tanpa build debug.
+dan alur harian utama berjalan tanpa build debug. → terpenuhi di emulator
+(pasang bersih + login + listing + upgrade); pasang di HP fisik pertama
+kali adalah verifikasi manual user sesudah mengunduh rilis.
 
 ## Keputusan yang sudah ditetapkan
 

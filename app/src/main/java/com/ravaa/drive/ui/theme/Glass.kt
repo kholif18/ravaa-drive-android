@@ -53,25 +53,26 @@ fun GlassBackground(content: @Composable BoxScope.() -> Unit) {
     val dark = scheme.background.luminance() < 0.5f
     CompositionLocalProvider(LocalContentColor provides scheme.onSurface) {
         Box(Modifier.fillMaxSize().background(scheme.background)) {
+            // Kotak glow raksasa (1400dp) tanpa radius eksplisit: gradien
+            // radial selalu habis ke transparan di dalam kotak di semua
+            // densitas, jadi tidak ada tepi lurus kotak yang terlihat.
             Box(
                 Modifier
-                    .size(320.dp)
-                    .offset((-90).dp, (-70).dp)
+                    .size(1400.dp)
+                    .offset((-700).dp, (-700).dp)
                     .background(
                         Brush.radialGradient(
-                            listOf(Color(0xFF3B82F6).copy(if (dark) 0.35f else 0.16f), Color.Transparent),
-                            radius = 320f
+                            listOf(Color(0xFF3B82F6).copy(if (dark) 0.32f else 0.14f), Color.Transparent)
                         )
                     )
             )
             Box(
                 Modifier
-                    .size(300.dp)
-                    .offset(180.dp, 520.dp)
+                    .size(1400.dp)
+                    .offset((-370).dp, (-60).dp)
                     .background(
                         Brush.radialGradient(
-                            listOf(Color(0xFF8B5CF6).copy(if (dark) 0.25f else 0.12f), Color.Transparent),
-                            radius = 300f
+                            listOf(Color(0xFF8B5CF6).copy(if (dark) 0.22f else 0.10f), Color.Transparent)
                         )
                     )
             )

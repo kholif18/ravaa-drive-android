@@ -62,12 +62,26 @@ class DriveRepository @Inject constructor(
         if (!res.success) throw IllegalStateException(res.error ?: "Gagal memuat")
         val items = mutableListOf<CachedItem>()
         res.data?.folders?.forEach { f ->
-            items.add(CachedItem(f.id, f.name, "folder", null, 0L, null, f.parentId, false, false, f.updatedAt))
+            // folderId folder = parentId-nya, agar itemsIn(parent) dari cache
+            // menemukan folder anak (sebelumnya null → anak tak terlihat offline).
+            items.add(CachedItem(f.id, f.name, "folder", null, 0L, f.parentId, f.parentId, false, false, f.updatedAt))
         }
         res.data?.files?.forEach { f ->
             items.add(CachedItem(f.id, f.name, "file", f.mimeType, f.fileSize, f.folderId, null, f.isStarred, false, f.updatedAt))
         }
         db.cache().upsertAll(items)
+        // Pangkas item cache yang sudah tidak ada di server — hanya bila
+        // listing ini lengkap (bukan halaman penuh / ada cursor), supaya
+        // folder >100 item tidak kehilangan cache halamannya.
+        val complete = res.data?.nextCursor == null && items.size < 100
+        if (complete) {
+            val fileIds = res.data?.files?.map { it.id }.orEmpty()
+            if (fileIds.isEmpty()) db.cache().deleteAllFilesInFolder(folderId)
+            else db.cache().deleteFilesInFolder(folderId, fileIds)
+            val folderIds = res.data?.folders?.map { it.id }.orEmpty()
+            if (folderIds.isEmpty()) db.cache().deleteAllFoldersIn(folderId)
+            else db.cache().deleteFoldersIn(folderId, folderIds)
+        }
     }
 
     suspend fun pullTrash() {
@@ -75,7 +89,7 @@ class DriveRepository @Inject constructor(
         if (!res.success) throw IllegalStateException(res.error ?: "Gagal memuat trash")
         val items = mutableListOf<CachedItem>()
         res.data?.folders?.forEach { f ->
-            items.add(CachedItem(f.id, f.name, "folder", null, 0L, null, f.parentId, false, true, f.updatedAt))
+            items.add(CachedItem(f.id, f.name, "folder", null, 0L, f.parentId, f.parentId, false, true, f.updatedAt))
         }
         res.data?.files?.forEach { f ->
             items.add(CachedItem(f.id, f.name, "file", f.mimeType, f.fileSize, f.folderId, null, f.isStarred, true, f.updatedAt))

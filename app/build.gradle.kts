@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -5,6 +7,22 @@ plugins {
     id("org.jetbrains.kotlin.kapt")
     id("org.jetbrains.kotlin.plugin.parcelize")
 }
+
+// Signing release dari local.properties (gitignore): RELEASE_STORE_FILE,
+// RELEASE_KEY_ALIAS, RELEASE_PASSWORD_FILE (atau RELEASE_STORE_PASSWORD).
+// Keystore disimpan di luar repo — jangan pernah commit file/password-nya.
+val signingProps = Properties().apply {
+    val f = rootProject.file("local.properties")
+    if (f.exists()) f.inputStream().use { load(it) }
+}
+val relStoreFile = signingProps.getProperty("RELEASE_STORE_FILE")
+val relKeyAlias = signingProps.getProperty("RELEASE_KEY_ALIAS") ?: "ravaa"
+val relPassword = signingProps.getProperty("RELEASE_STORE_PASSWORD")
+    ?: signingProps.getProperty("RELEASE_PASSWORD_FILE")?.let { p ->
+        rootProject.file(p).takeIf { it.exists() }?.readText()?.trim()
+    }
+val hasReleaseSigning = relStoreFile != null && relPassword != null
+
 android {
     namespace = "com.ravaa.drive"
     compileSdk = 34
@@ -12,8 +30,8 @@ android {
         applicationId = "com.ravaa.drive"
         minSdk = 24
         targetSdk = 34
-        versionCode = 1
-        versionName = "1.0-HOME"
+        versionCode = 2
+        versionName = "1.1.0"
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -28,6 +46,16 @@ android {
     testOptions {
         unitTests.isIncludeAndroidResources = true
     }
+    signingConfigs {
+        create("release") {
+            if (hasReleaseSigning) {
+                storeFile = file(relStoreFile!!)
+                storePassword = relPassword
+                keyAlias = relKeyAlias
+                keyPassword = relPassword
+            }
+        }
+    }
     buildTypes {
         debug {
             // Ujicoba via USB: `adb reverse tcp:2713 tcp:2713`, HP akses localhost laptop.
@@ -36,7 +64,9 @@ android {
             buildConfigField("String", "DRIVE_BASE_URL", "\"http://127.0.0.1:2713/\"")
         }
         release {
-            // TODO: ganti ke domain produksi Ravaa-Drive
+            if (hasReleaseSigning) signingConfig = signingConfigs.getByName("release")
+            // Default awal saja — URL server produksi diisi user sendiri di
+            // ServerScreen sebelum login (keputusan roadmap), tersimpan lokal.
             buildConfigField("String", "DRIVE_BASE_URL", "\"https://drive.ravaa.my.id/\"")
         }
     }
@@ -72,6 +102,7 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.14.1")
     testImplementation("androidx.work:work-testing:2.9.0")
+    testImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")
     // Pull-to-refresh (Drive-style)
     implementation("com.google.accompanist:accompanist-swiperefresh:0.34.0")
     // Video player (ExoPlayer via Media3)

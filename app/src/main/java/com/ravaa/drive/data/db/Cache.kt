@@ -56,6 +56,20 @@ interface CacheDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertAll(items: List<CachedItem>)
 
+    /** Pangkas berkas cache di folder ini yang tidak ada di respons server (Fase 5). */
+    @Query("DELETE FROM cached_items WHERE kind = 'file' AND folderId IS :fid AND id NOT IN (:ids)")
+    suspend fun deleteFilesInFolder(fid: String?, ids: List<String>)
+
+    @Query("DELETE FROM cached_items WHERE kind = 'file' AND folderId IS :fid")
+    suspend fun deleteAllFilesInFolder(fid: String?)
+
+    /** Pangkas folder cache di parent ini yang tidak ada di respons server. */
+    @Query("DELETE FROM cached_items WHERE kind = 'folder' AND parentId IS :pid AND id NOT IN (:ids)")
+    suspend fun deleteFoldersIn(pid: String?, ids: List<String>)
+
+    @Query("DELETE FROM cached_items WHERE kind = 'folder' AND parentId IS :pid")
+    suspend fun deleteAllFoldersIn(pid: String?)
+
     @Query("UPDATE cached_items SET isStarred = :starred WHERE id = :id")
     suspend fun setStarred(id: String, starred: Boolean)
 

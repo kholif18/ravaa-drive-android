@@ -157,6 +157,28 @@ class DriveRepositoryOfflineTest {
     }
 
     @Test
+    fun pullPrunesStaleCacheEntries() = runBlocking {
+        repo.pullFolder(null)
+        assertTrue(names(repo.itemsIn(null).first()).contains("beta.txt"))
+
+        // Berkas dihapus dari server (tempat lain) → pull lengkap memangkas cache.
+        api.files.remove("f2")
+        repo.pullFolder(null)
+        assertEquals(listOf("Docs", "alpha.txt"), names(repo.itemsIn(null).first()))
+    }
+
+    @Test
+    fun nestedFolderVisibleFromCacheInParent() = runBlocking {
+        api.folders["d2"] = DriveFolder(id = "d2", name = "Arsip", parentId = "d1")
+        api.seedFile(DriveFile(id = "f3", name = "inner.txt", folderId = "d1"))
+        repo.pullFolder(null)
+        repo.pullFolder("d1")
+
+        online.online = false
+        assertEquals(listOf("Arsip", "inner.txt"), names(repo.itemsIn("d1").first()))
+    }
+
+    @Test
     fun searchOfflineUsesCache() = runBlocking {
         repo.pullFolder(null)
         online.online = false

@@ -16,12 +16,14 @@ import com.ravaa.drive.data.repository.DriveRepository
 import com.ravaa.drive.data.sync.SyncWorker
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import retrofit2.HttpException
 import com.ravaa.drive.util.ErrorMessages
 import javax.inject.Inject
@@ -128,8 +130,10 @@ class DriveViewModel @Inject constructor(
             if (q.trim().length < 2) { load(null); return@launch }
             _loading.value = true
             try {
-                if (repo.isOnline()) applyList(api.search(q.trim()))
-                else {
+                if (repo.isOnline()) {
+                    observeJob?.cancel() // hasil search API jangan ditimpa collector cache
+                    applyList(api.search(q.trim()))
+                } else {
                     repo.searchOffline(q.trim()).collectLatest { _files.value = it }
                     _offline.value = true
                 }
@@ -157,6 +161,10 @@ class DriveViewModel @Inject constructor(
     }
 
     fun loadShared() {
+        // API-only (bukan cache): matikan collector cache dari init agar
+        // emission-nya tidak menimpa daftar shared sesudah applyList
+        // (race yang terbukti di emulator, Fase 5).
+        observeJob?.cancel()
         viewModelScope.launch {
             _loading.value = true
             try { applyList(api.shared()) } catch (e: Exception) { applyFailure(e) }
@@ -177,6 +185,7 @@ class DriveViewModel @Inject constructor(
     }
 
     fun loadPhotos() {
+        observeJob?.cancel() // sama seperti loadShared: hasil API-only jangan ditimpa cache
         viewModelScope.launch {
             _loading.value = true
             try { applyList(api.photos()) } catch (e: Exception) { applyFailure(e) }
@@ -367,22 +376,39 @@ class DriveViewModel @Inject constructor(
     // ---------- Download ke Download/Ravaa Drive ----------
 
     /** Unduh via API ke folder Download, kembalikan nama file. Throw bila gagal/offline. */
-    suspend fun downloadToPublic(id: String, name: String, mime: String?): String {
-        if (!repo.isOnline()) throw IllegalStateException("Offline — hubungkan internet untuk mengunduh")
-        val body = api.download(id)
-        val resolver = ctx.contentResolver
-        val values = ContentValues().apply {
-            put(MediaStore.Downloads.DISPLAY_NAME, name)
-            put(MediaStore.Downloads.MIME_TYPE, mime?.takeIf { it.contains("/") } ?: "application/octet-stream")
-            put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/Ravaa Drive")
+    suspend fun downloadToPublic(id: String, name: String, mime: String?): String =
+        withContext(Dispatchers.IO) {
+            if (!repo.isOnline()) throw IllegalStateException("Offline — hubungkan internet untuk mengunduh")
+            val body = api.download(id)
+            val resolver = ctx.contentResolver
+            val values = ContentValues().apply {
+                put(MediaStore.Downloads.DISPLAY_NAME, name)
+                put(MediaStore.Downloads.MIME_TYPE, mime?.takeIf { it.contains("/") } ?: "application/octet-stream")
+                put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/Ravaa Drive")
+                // Pola pending→finalize (temuan emulator Fase 5): tanpa ini
+                // tulisan ke MediaStore Download bisa tidak ter-flush
+                // terlihat (file 0 byte) di Android 10+.
+                put(MediaStore.MediaColumns.IS_PENDING, 1)
+            }
+            val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+                ?: throw IllegalStateException("Tidak bisa membuat file tujuan")
+            try {
+                val out = resolver.openOutputStream(uri)
+                    ?: throw IllegalStateException("Tidak bisa menulis file")
+                out.use { o ->
+                    body.byteStream().use { input -> input.copyTo(o) }
+                }
+                resolver.update(
+                    uri,
+                    ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) },
+                    null, null
+                )
+            } catch (e: Exception) {
+                runCatching { resolver.delete(uri, null, null) }
+                throw e
+            }
+            name
         }
-        val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
-            ?: throw IllegalStateException("Tidak bisa membuat file tujuan")
-        resolver.openOutputStream(uri)?.use { out ->
-            body.byteStream().use { input -> input.copyTo(out) }
-        } ?: throw IllegalStateException("Tidak bisa menulis file")
-        return name
-    }
 
     // ---------- Version history ----------
 
