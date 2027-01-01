@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.room.Room
 import com.ravaa.drive.data.db.AppDatabase
 import com.ravaa.drive.data.sync.ConnectivityObserver
+import com.ravaa.drive.data.sync.OnlineStatusProvider
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -21,6 +22,6 @@ object DataModule {
             .build()
 
     @Provides @Singleton
-    fun provideConnectivity(@ApplicationContext ctx: Context): ConnectivityObserver =
+    fun provideConnectivity(@ApplicationContext ctx: Context): OnlineStatusProvider =
         ConnectivityObserver(ctx)
 }

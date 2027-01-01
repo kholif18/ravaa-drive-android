@@ -81,7 +81,10 @@ fun DriveScreen(
     LaunchedEffect(error) {
         error?.let {
             if (it == "SESSION_EXPIRED") onSessionExpired()
-            else snackbar.showSnackbar(it)
+            else {
+                val result = snackbar.showSnackbar(message = it, actionLabel = "Retry")
+                if (result == SnackbarResult.ActionPerformed) vm.refresh()
+            }
             vm.clearError()
         }
     }
@@ -114,14 +117,14 @@ fun DriveScreen(
             containerColor = Color.Transparent,
             snackbarHost = { SnackbarHost(snackbar) },
             floatingActionButton = {
-                FloatingActionButton(onClick = { showFabSheet = true }) { Icon(Icons.Filled.Add, null) }
+                FloatingActionButton(onClick = { showFabSheet = true }) { Icon(Icons.Filled.Add, "Create or upload") }
             }
         ) { pad ->
-            Column(Modifier.padding(pad).fillMaxSize().padding(horizontal = 12.dp)) {
+            Column(Modifier.padding(pad).fillMaxSize().padding(horizontal = 16.dp)) {
                 // Hamburger + search pill ala Google Drive
-                Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = onMenu, modifier = Modifier.size(44.dp)) {
-                        Icon(Icons.Filled.Menu, "Menu", tint = Color.White, modifier = Modifier.size(24.dp))
+                Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = onMenu, modifier = Modifier.size(48.dp)) {
+                        Icon(Icons.Filled.Menu, "Open menu", tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(24.dp))
                     }
                     Spacer(Modifier.width(4.dp))
                     Box(
@@ -132,30 +135,60 @@ fun DriveScreen(
                             .padding(horizontal = 16.dp, vertical = 12.dp)
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Filled.Search, null, tint = Color.White.copy(0.85f))
+                            Icon(Icons.Filled.Search, null, tint = MaterialTheme.colorScheme.onSurface.copy(0.85f))
                             Spacer(Modifier.width(12.dp))
-                            Text("Search in Drive", color = Color.White.copy(0.85f), style = MaterialTheme.typography.bodyMedium)
+                            Text("Search in Drive", color = MaterialTheme.colorScheme.onSurface.copy(0.85f), style = MaterialTheme.typography.bodyMedium)
                         }
                     }
                 }
-                // Mode seleksi (long-press): ganti breadcrumb jadi action bar
+                // Mode seleksi (long-press): ganti breadcrumb jadi action bar.
+                // Back keluar dari mode ini dulu (bukan keluar layar).
+                androidx.activity.compose.BackHandler(enabled = selectionMode) { vm.clearSelection() }
                 if (selectionMode) {
+                    val selectedItems = files.filter { itemId(it) in selectedIds }
+                    val single = selectedItems.singleOrNull()
                     Row(
-                        Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                        Modifier.fillMaxWidth().padding(vertical = 2.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        IconButton(onClick = { vm.clearSelection() }, modifier = Modifier.size(40.dp)) {
-                            Icon(Icons.Filled.Close, "Batal", tint = Color.White)
+                        IconButton(onClick = { vm.clearSelection() }, modifier = Modifier.size(48.dp)) {
+                            Icon(Icons.Filled.Close, "Clear selection", tint = MaterialTheme.colorScheme.onSurface)
                         }
                         Text(
-                            "${selectedIds.size} dipilih",
+                            "${selectedIds.size} selected",
                             style = MaterialTheme.typography.titleSmall,
-                            color = Color.White,
+                            color = MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier.weight(1f)
                         )
-                        IconButton(onClick = { vm.deleteSelected() }, modifier = Modifier.size(40.dp)) {
-                            Icon(Icons.Filled.Delete, "Hapus", tint = Color(0xFFF87171))
+                        IconButton(
+                            onClick = { vm.downloadSelected { msg -> scope.launch { snackbar.showSnackbar(msg) } } },
+                            modifier = Modifier.size(48.dp)
+                        ) { Icon(Icons.Filled.Download, "Download", tint = MaterialTheme.colorScheme.onSurface) }
+                        IconButton(
+                            onClick = { vm.starSelected() },
+                            modifier = Modifier.size(48.dp)
+                        ) { Icon(Icons.Filled.StarBorder, "Star", tint = MaterialTheme.colorScheme.onSurface) }
+                        if (single != null) {
+                            IconButton(
+                                onClick = { shareItem = single },
+                                modifier = Modifier.size(48.dp)
+                            ) { Icon(Icons.Filled.People, "Share", tint = MaterialTheme.colorScheme.onSurface) }
+                            IconButton(
+                                onClick = { moveItem = single },
+                                modifier = Modifier.size(48.dp)
+                            ) { Icon(Icons.Filled.DriveFileMove, "Move", tint = MaterialTheme.colorScheme.onSurface) }
                         }
+                        IconButton(
+                            onClick = {
+                                val ids = selectedItems.map { itemId(it) }
+                                vm.deleteSelected()
+                                scope.launch {
+                                    val r = snackbar.showSnackbar("Moved to Trash", actionLabel = "Undo")
+                                    if (r == SnackbarResult.ActionPerformed) vm.undoTrash(ids)
+                                }
+                            },
+                            modifier = Modifier.size(48.dp)
+                        ) { Icon(Icons.Filled.Delete, "Move to Trash", tint = Color(0xFFF87171)) }
                     }
                 }
                 // Banner offline + antrean menunggu sync
@@ -168,8 +201,8 @@ fun DriveScreen(
                             .padding(horizontal = 12.dp, vertical = 8.dp)
                     ) {
                         Text(
-                            if (pendingCount > 0) "Offline — $pendingCount perubahan menunggu sync"
-                            else "Offline — menampilkan cache",
+                            if (pendingCount > 0) "Offline · $pendingCount changes waiting"
+                            else "Offline · showing cached files",
                             style = MaterialTheme.typography.labelSmall,
                             color = Color(0xFFFBBF24)
                         )
@@ -183,9 +216,9 @@ fun DriveScreen(
                             .padding(horizontal = 12.dp, vertical = 8.dp)
                     ) {
                         Text(
-                            "$pendingCount perubahan menunggu sync...",
+                            "$pendingCount changes waiting to sync…",
                             style = MaterialTheme.typography.labelSmall,
-                            color = Color.White.copy(0.75f)
+                            color = MaterialTheme.colorScheme.onSurface.copy(0.75f)
                         )
                     }
                 }
@@ -201,24 +234,29 @@ fun DriveScreen(
                     Text(
                         "My Drive",
                         style = MaterialTheme.typography.bodySmall,
-                        color = if (stack.isEmpty()) Color.White else Color.White.copy(0.75f),
+                        color = if (stack.isEmpty()) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(0.75f),
                         modifier = Modifier.clickable { vm.openCrumb(-1) }
                     )
                     stack.forEachIndexed { i, folder ->
-                        Text("  /  ", style = MaterialTheme.typography.bodySmall, color = Color.White.copy(0.55f))
+                        Text("  /  ", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurface.copy(0.55f))
                         Text(
                             folder.name,
                             style = MaterialTheme.typography.bodySmall,
-                            color = if (i == stack.lastIndex) Color.White else Color.White.copy(0.75f),
+                            color = if (i == stack.lastIndex) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(0.75f),
                             modifier = Modifier.clickable { vm.openCrumb(i) }
                         )
                     }
                     Spacer(Modifier.weight(1f))
-                    IconButton(onClick = { isGrid = !isGrid }, modifier = Modifier.size(36.dp)) {
-                        Icon(if (isGrid) Icons.Filled.ViewList else Icons.Filled.GridView, null, modifier = Modifier.size(20.dp), tint = Color.White)
+                    IconButton(onClick = { isGrid = !isGrid }, modifier = Modifier.size(48.dp)) {
+                        Icon(
+                            if (isGrid) Icons.Filled.ViewList else Icons.Filled.GridView,
+                            if (isGrid) "Switch to list view" else "Switch to grid view",
+                            modifier = Modifier.size(20.dp),
+                            tint = MaterialTheme.colorScheme.onSurface
+                        )
                     }
-                    IconButton(onClick = { vm.refresh() }, modifier = Modifier.size(36.dp)) {
-                        Icon(Icons.Filled.Refresh, null, modifier = Modifier.size(20.dp), tint = Color.White)
+                    IconButton(onClick = { vm.refresh() }, modifier = Modifier.size(48.dp)) {
+                        Icon(Icons.Filled.Refresh, "Refresh", modifier = Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurface)
                     }
                 }
                 }
@@ -229,13 +267,13 @@ fun DriveScreen(
                         LinearProgressIndicator(
                             progress = { pct },
                             modifier = Modifier.weight(1f).height(4.dp),
-                            trackColor = Color.White.copy(0.1f)
+                            trackColor = MaterialTheme.colorScheme.onSurface.copy(0.1f)
                         )
                         Spacer(Modifier.width(8.dp))
                         Text(
                             "${formatFileSize(st.used)} of ${formatFileSize(st.limit)}",
                             style = MaterialTheme.typography.labelSmall,
-                            color = Color.White.copy(0.8f)
+                            color = MaterialTheme.colorScheme.onSurface.copy(0.8f)
                         )
                     }
                 }
@@ -266,13 +304,16 @@ fun DriveScreen(
                     } else {
                         DriveItemsList(
                             files,
-                            "Empty — drop files here",
+                            "No files here yet",
                             onItemClick = { onItemClick(it) },
                             onMoreClick = { detailsItem = it },
                             selectedIds = selectedIds,
                             onLongPress = { vm.toggleSelect(itemId(it)) },
                             imageLoader = vm.imageLoader,
-                            thumbUrl = vm::thumbUrl
+                            thumbUrl = vm::thumbUrl,
+                            isLoading = refreshing,
+                            emptyActionLabel = "Upload files",
+                            onEmptyAction = { picker.launch("*/*") }
                         )
                     }
                 }
@@ -280,24 +321,24 @@ fun DriveScreen(
             if (showFabSheet) {
                 ModalBottomSheet(
                     onDismissRequest = { showFabSheet = false },
-                    containerColor = Color(0xFF141414).copy(alpha = 0.92f)
+                    containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f)
                 ) {
-                ListItem(headlineContent = { Text("Upload file", color = Color.White) }, leadingContent = { Icon(Icons.Filled.Upload, null, tint = Color.White.copy(0.9f)) }, modifier = Modifier.clickable { showFabSheet = false; picker.launch("*/*") })
-                ListItem(headlineContent = { Text("New folder", color = Color.White) }, leadingContent = { Icon(Icons.Filled.CreateNewFolder, null, tint = Color.White.copy(0.9f)) }, modifier = Modifier.clickable { showFabSheet = false; folderName = ""; showNewFolder = true })
+                ListItem(headlineContent = { Text("Upload file", color = MaterialTheme.colorScheme.onSurface) }, leadingContent = { Icon(Icons.Filled.Upload, null, tint = MaterialTheme.colorScheme.onSurface.copy(0.9f)) }, modifier = Modifier.clickable { showFabSheet = false; picker.launch("*/*") })
+                ListItem(headlineContent = { Text("New folder", color = MaterialTheme.colorScheme.onSurface) }, leadingContent = { Icon(Icons.Filled.CreateNewFolder, null, tint = MaterialTheme.colorScheme.onSurface.copy(0.9f)) }, modifier = Modifier.clickable { showFabSheet = false; folderName = ""; showNewFolder = true })
                     Spacer(Modifier.height(24.dp))
                 }
                 if (showNewFolder) {
                     AlertDialog(
                         onDismissRequest = { showNewFolder = false },
                         title = { Text("New folder") },
-                        text = { OutlinedTextField(value = folderName, onValueChange = { folderName = it }, label = { Text("Nama folder") }, singleLine = true, modifier = Modifier.fillMaxWidth()) },
+                        text = { OutlinedTextField(value = folderName, onValueChange = { folderName = it }, label = { Text("Folder name") }, singleLine = true, modifier = Modifier.fillMaxWidth()) },
                         confirmButton = {
                             TextButton(onClick = {
                                 if (folderName.isNotBlank()) vm.createFolder(folderName.trim(), vm.currentFolderId())
                                 showNewFolder = false
-                            }) { Text("Buat") }
+                            }) { Text("Create") }
                         },
-                        dismissButton = { TextButton(onClick = { showNewFolder = false }) { Text("Batal") } }
+                        dismissButton = { TextButton(onClick = { showNewFolder = false }) { Text("Cancel") } }
                     )
                 }
             }
@@ -309,14 +350,20 @@ fun DriveScreen(
                     onDismiss = { detailsItem = null },
                     onToggleStar = { vm.toggleStar(it) },
                     onRename = { id, current -> renameTarget = Triple(id, current, isFolder); renameText = current },
-                    onTrash = { id -> if (isFolder) vm.trashFolder(id) else vm.trashFile(id) },
+                    onTrash = { id ->
+                        if (isFolder) vm.trashFolder(id) else vm.trashFile(id)
+                        scope.launch {
+                            val r = snackbar.showSnackbar("Moved to Trash", actionLabel = "Undo")
+                            if (r == SnackbarResult.ActionPerformed) vm.undoTrash(listOf(id))
+                        }
+                    },
                     onDownload = { id ->
                         scope.launch {
                             try {
                                 val saved = vm.downloadToPublic(id, file?.name ?: "download", file?.mimeType)
-                                snackbar.showSnackbar("Tersimpan di Download: $saved")
+                                snackbar.showSnackbar("Saved to Download: $saved")
                             } catch (e: Exception) {
-                                snackbar.showSnackbar(e.message ?: "Unduhan gagal")
+                                snackbar.showSnackbar(com.ravaa.drive.util.ErrorMessages.userMessage(e))
                             }
                         }
                     },
@@ -363,9 +410,9 @@ fun DriveScreen(
                                 if (isFolder) vm.renameFolder(id, renameText.trim()) else vm.renameFile(id, renameText.trim())
                             }
                             renameTarget = null
-                        }) { Text("Simpan") }
+                        }) { Text("Save") }
                     },
-                    dismissButton = { TextButton(onClick = { renameTarget = null }) { Text("Batal") } }
+                    dismissButton = { TextButton(onClick = { renameTarget = null }) { Text("Cancel") } }
                 )
             }
         }
@@ -406,7 +453,7 @@ private fun DriveGridItem(
                 } else if (file != null) {
                     FileIcon(file, 48.dp, imageLoader, thumbUrl(file.id).takeIf { imageLoader != null })
                 } else {
-                    Icon(Icons.Filled.InsertDriveFile, null, modifier = Modifier.size(32.dp), tint = Color.White.copy(0.85f))
+                    Icon(Icons.Filled.InsertDriveFile, null, modifier = Modifier.size(32.dp), tint = MaterialTheme.colorScheme.onSurface.copy(0.85f))
                 }
                 if (selected) {
                     Icon(
@@ -418,7 +465,7 @@ private fun DriveGridItem(
                 }
             }
             Spacer(Modifier.height(8.dp))
-            Text(f.let { (it as? DriveFile)?.name ?: (it as? com.ravaa.drive.data.api.DriveFolder)?.name ?: "Unknown" }, style = MaterialTheme.typography.bodySmall, maxLines = 2, color = Color.White)
+            Text(f.let { (it as? DriveFile)?.name ?: (it as? com.ravaa.drive.data.api.DriveFolder)?.name ?: "Unknown" }, style = MaterialTheme.typography.bodySmall, maxLines = 2, color = MaterialTheme.colorScheme.onSurface)
         }
     }
 }

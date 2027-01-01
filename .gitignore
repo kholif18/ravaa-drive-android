@@ -8,6 +8,12 @@ local.properties
 *.apk
 *.aab
 
+# Signing (release keystore & password — JANGAN pernah commit)
+*.jks
+*.keystore
+*.p12
+key.properties
+
 # Kotlin
 out/
 

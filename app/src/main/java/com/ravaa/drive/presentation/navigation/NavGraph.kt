@@ -15,6 +15,7 @@ import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
@@ -118,7 +119,7 @@ private fun MainScaffold(rootNav: androidx.navigation.NavController) {
     ModalNavigationDrawer(
         drawerState = drawerState,
         drawerContent = {
-            androidx.compose.material3.ModalDrawerSheet(drawerContainerColor = Color(0xFF141414)) {
+            androidx.compose.material3.ModalDrawerSheet(drawerContainerColor = MaterialTheme.colorScheme.surface) {
             DriveDrawer(
                 current = current,
                 email = email,
@@ -146,7 +147,7 @@ private fun MainScaffold(rootNav: androidx.navigation.NavController) {
             Scaffold(
                 containerColor = Color.Transparent,
                 bottomBar = {
-                    NavigationBar(containerColor = Color(0xFF141414).copy(alpha = 0.92f)) {
+                    NavigationBar(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f)) {
                         tabs.forEach { t ->
                             NavigationBarItem(
                                 selected = current == t.route,

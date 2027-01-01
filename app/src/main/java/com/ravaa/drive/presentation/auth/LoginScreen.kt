@@ -40,12 +40,12 @@ fun LoginScreen(onSuccess: () -> Unit, vm: LoginViewModel = hiltViewModel()) {
     LaunchedEffect(st) { if (st is LoginState.Success) onSuccess() }
 
     val fieldColors = OutlinedTextFieldDefaults.colors(
-        focusedContainerColor = Color.White.copy(0.06f),
-        unfocusedContainerColor = Color.White.copy(0.04f),
+        focusedContainerColor = MaterialTheme.colorScheme.onSurface.copy(0.06f),
+        unfocusedContainerColor = MaterialTheme.colorScheme.onSurface.copy(0.04f),
         focusedBorderColor = Color(0xFF3B82F6),
-        unfocusedBorderColor = Color.White.copy(0.14f),
-        focusedTextColor = Color.White,
-        unfocusedTextColor = Color.White,
+        unfocusedBorderColor = MaterialTheme.colorScheme.onSurface.copy(0.14f),
+        focusedTextColor = MaterialTheme.colorScheme.onSurface,
+        unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
         cursorColor = Color(0xFF3B82F6)
     )
 
@@ -63,11 +63,11 @@ fun LoginScreen(onSuccess: () -> Unit, vm: LoginViewModel = hiltViewModel()) {
                         modifier = Modifier.size(72.dp).clip(RoundedCornerShape(22.dp))
                     )
                     Spacer(Modifier.height(16.dp))
-                    Text("Ravaa Drive", style = MaterialTheme.typography.headlineSmall, color = Color.White)
+                    Text("Ravaa Drive", style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onSurface)
                     Text(
                         "Your personal cloud",
                         style = MaterialTheme.typography.bodySmall,
-                        color = Color.White.copy(0.6f),
+                        color = MaterialTheme.colorScheme.onSurface.copy(0.6f),
                         textAlign = TextAlign.Center
                     )
                     Spacer(Modifier.height(24.dp))

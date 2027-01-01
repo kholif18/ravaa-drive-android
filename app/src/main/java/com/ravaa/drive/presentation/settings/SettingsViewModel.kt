@@ -29,6 +29,12 @@ class SettingsViewModel @Inject constructor(
     private val _saved = MutableStateFlow(false)
     val saved = _saved.asStateFlow()
 
+    private val _testing = MutableStateFlow(false)
+    val testing = _testing.asStateFlow()
+
+    private val _testResult = MutableStateFlow<String?>(null)
+    val testResult = _testResult.asStateFlow()
+
     private val _storage = MutableStateFlow<StorageStats?>(null)
     val storage = _storage.asStateFlow()
 
@@ -43,7 +49,47 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-    fun setServer(v: String) { _server.value = v; _saved.value = false }
+    fun setServer(v: String) { _server.value = v; _saved.value = false; _testResult.value = null }
+
+    /** Uji koneksi ke URL yang sedang diisi: GET {server}/api/health (Fase 3). */
+    fun testConnection() {
+        if (_testing.value) return
+        viewModelScope.launch {
+            _testing.value = true
+            _testResult.value = null
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    var base = _server.value.trim()
+                    if (base.isBlank()) base = ds.serverFlow.first().orEmpty()
+                    if (base.isNotBlank() && !base.startsWith("http://") && !base.startsWith("https://")) {
+                        base = "http://$base"
+                    }
+                    require(base.isNotBlank()) { "empty" }
+                    val conn = (java.net.URL(base.trimEnd('/') + "/api/health").openConnection()
+                        as java.net.HttpURLConnection).apply {
+                        connectTimeout = 10_000
+                        readTimeout = 10_000
+                        requestMethod = "GET"
+                    }
+                    val code = conn.responseCode
+                    val text = (if (code in 200..299) conn.inputStream else conn.errorStream)
+                        ?.bufferedReader()?.readText().orEmpty()
+                    conn.disconnect()
+                    val json = org.json.JSONObject(text)
+                    val data = json.optJSONObject("data")
+                    when {
+                        code in 200..299 && json.optBoolean("success") -> {
+                            val v = data?.optString("version").orEmpty()
+                            if (v.isNotBlank()) "Connected • v$v" else "Connected"
+                        }
+                        else -> "Server responded $code. Check the URL."
+                    }
+                }.getOrElse { "Could not reach server. Check the URL and your network." }
+            }
+            _testResult.value = result
+            _testing.value = false
+        }
+    }
 
     fun saveServer() {
         viewModelScope.launch {

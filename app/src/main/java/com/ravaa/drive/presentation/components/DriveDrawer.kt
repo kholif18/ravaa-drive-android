@@ -59,10 +59,10 @@ fun DriveDrawer(
             Spacer(Modifier.width(12.dp))
             Column {
                 Text("Ravaa Drive", style = MaterialTheme.typography.titleMedium)
-                Text("Personal cloud", style = MaterialTheme.typography.bodySmall, color = Color.White.copy(0.6f))
+                Text("Personal cloud", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurface.copy(0.6f))
             }
         }
-        HorizontalDivider(color = Color.White.copy(0.08f))
+        HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(0.08f))
         Spacer(Modifier.height(8.dp))
         mainEntries.forEach { e ->
             NavigationDrawerItem(
@@ -74,7 +74,7 @@ fun DriveDrawer(
             )
         }
         Spacer(Modifier.height(4.dp))
-        HorizontalDivider(color = Color.White.copy(0.08f), modifier = Modifier.padding(vertical = 8.dp))
+        HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(0.08f), modifier = Modifier.padding(vertical = 8.dp))
         secondEntries.forEach { e ->
             NavigationDrawerItem(
                 label = { Text(e.label) },
@@ -92,12 +92,12 @@ fun DriveDrawer(
             modifier = Modifier.padding(horizontal = 12.dp)
         )
         Spacer(Modifier.weight(1f))
-        HorizontalDivider(color = Color.White.copy(0.08f))
+        HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(0.08f))
         if (!email.isNullOrBlank()) {
             Text(
                 email,
                 style = MaterialTheme.typography.bodySmall,
-                color = Color.White.copy(0.8f),
+                color = MaterialTheme.colorScheme.onSurface.copy(0.8f),
                 modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)
             )
         }

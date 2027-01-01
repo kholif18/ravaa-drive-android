@@ -19,12 +19,17 @@ import kotlinx.coroutines.launch
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.MultipartBody
 import okhttp3.RequestBody.Companion.toRequestBody
+import com.ravaa.drive.util.ErrorMessages
+import org.json.JSONObject
 import retrofit2.HttpException
 import java.util.UUID
 import javax.inject.Inject
 import kotlin.math.min
 
 data class UploadItem(val id: String, val name: String, val size: Long, val progress: Int = 0, val status: String = "pending", val error: String? = null)
+
+/** Nama tabrakan dengan file server (HTTP 409) — tunggu pilihan user (B4). */
+data class UploadConflict(val itemId: String, val name: String)
 
 private const val SINGLE_LIMIT = 10L * 1024 * 1024
 private const val CHUNK_SIZE = 2 * 1024 * 1024
@@ -40,6 +45,9 @@ class UploadViewModel @Inject constructor(
 ) : ViewModel() {
     private val _uploads = MutableStateFlow<List<UploadItem>>(emptyList())
     val uploads = _uploads.asStateFlow()
+
+    private val _conflict = MutableStateFlow<UploadConflict?>(null)
+    val conflict = _conflict.asStateFlow()
 
     private val jobs = mutableMapOf<String, Job>()
     private val uris = mutableMapOf<String, Uri>()
@@ -84,18 +92,32 @@ class UploadViewModel @Inject constructor(
         _uploads.value = _uploads.value.filter { it.status == "success" || it.status == "error" }
     }
 
-    private fun start(id: String) {
+    /** Selesaikan konflik 409: mode "overwrite"/"keep-both", atau null = batalkan. */
+    fun resolveConflict(mode: String?) {
+        val c = _conflict.value ?: return
+        _conflict.value = null
+        if (mode == null) {
+            cancelled.add(c.itemId)
+            uris.remove(c.itemId)
+            folderIds.remove(c.itemId)
+            _uploads.value = _uploads.value.filterNot { it.id == c.itemId }
+        } else {
+            start(c.itemId, mode)
+        }
+    }
+
+    private fun start(id: String, mode: String? = null) {
         jobs[id]?.cancel()
         paused.remove(id)
         cancelled.remove(id)
-        set(id) { it.copy(status = "uploading") }
+        set(id) { it.copy(status = "uploading", error = null) }
         // I/O file + chunk di IO thread (Main = ANR untuk file besar)
         jobs[id] = viewModelScope.launch(Dispatchers.IO) {
             try {
                 val uri = uris[id] ?: throw IllegalStateException("file hilang")
                 val item = _uploads.value.firstOrNull { it.id == id } ?: return@launch
                 android.util.Log.d("Upload", "start ${item.name} size=${item.size}")
-                if (item.size in 1..SINGLE_LIMIT) uploadSingle(id, uri, item)
+                if (item.size in 1..SINGLE_LIMIT) uploadSingle(id, uri, item, mode)
                 else uploadChunked(id, uri, item)
                 if (isActive && id !in cancelled) {
                     android.util.Log.d("Upload", "success ${item.name}")
@@ -110,8 +132,20 @@ class UploadViewModel @Inject constructor(
                 }
             } catch (e: CancellationException) {
                 throw e
+            } catch (e: HttpException) {
+                if (e.code() == 409 && mode == null) {
+                    // Nama tabrakan (B4): tawarkan overwrite/keep-both via dialog.
+                    val name = conflictName(e) ?: itemSafeName(id)
+                    _conflict.value = UploadConflict(id, name)
+                    set(id) { it.copy(status = "conflict", error = "Name already exists") }
+                } else {
+                    val msg = if (e.code() == 401) "Session expired. Please sign in again."
+                        else ErrorMessages.userMessage(e)
+                    android.util.Log.e("Upload", "failed: $msg", e)
+                    set(id) { it.copy(status = "error", error = msg) }
+                }
             } catch (e: Exception) {
-                val msg = if (e is HttpException && e.code() == 401) "Sesi habis, login ulang" else (e.message ?: "Error")
+                val msg = ErrorMessages.userMessage(e)
                 android.util.Log.e("Upload", "failed: $msg", e)
                 set(id) { it.copy(status = "error", error = msg) }
             } finally {
@@ -120,22 +154,32 @@ class UploadViewModel @Inject constructor(
         }
     }
 
-    private suspend fun uploadSingle(id: String, uri: Uri, item: UploadItem) {
+    private suspend fun uploadSingle(id: String, uri: Uri, item: UploadItem, mode: String? = null) {
         val mime = ctx.contentResolver.getType(uri) ?: "application/octet-stream"
         val bytes = ctx.contentResolver.openInputStream(uri)?.use { it.readBytes() }
             ?: throw IllegalStateException("tidak bisa dibaca")
         val part = MultipartBody.Part.createFormData("file", item.name, bytes.toRequestBody(mime.toMediaType()))
         val folderPart = folderIds[id]?.let { it.toRequestBody("text/plain".toMediaType()) }
-        val res = api.upload(part, folderPart)
-        if (!res.success) throw IllegalStateException(res.error ?: "Upload gagal")
+        val modePart = mode?.toRequestBody("text/plain".toMediaType())
+        val res = api.upload(part, folderPart, modePart)
+        if (!res.success) throw IllegalStateException(res.error ?: "Upload failed")
     }
+
+    /** Nama dari body 409 server: {success:false,error,conflict:{name}} (B4). */
+    private fun conflictName(e: HttpException): String? = runCatching {
+        val body = e.response()?.errorBody()?.string() ?: return null
+        JSONObject(body).optJSONObject("conflict")?.optString("name")?.takeIf { it.isNotBlank() }
+    }.getOrNull()
+
+    private fun itemSafeName(id: String): String =
+        _uploads.value.firstOrNull { it.id == id }?.name ?: "file"
 
     private suspend fun uploadChunked(id: String, uri: Uri, item: UploadItem) {
         val mime = ctx.contentResolver.getType(uri) ?: "application/octet-stream"
         val uploadId = UUID.randomUUID().toString()
-        val totalChunks = ((item.size + CHUNK_SIZE - 1) / CHUNK_SIZE).toInt().coerceAtLeast(1)
+        val totalChunks = ChunkPlanner.totalChunks(item.size, CHUNK_SIZE.toLong())
         var offset = try { api.chunkStatus(uploadId).data?.offset ?: 0L } catch (e: Exception) { 0L }
-        var index = (offset / CHUNK_SIZE).toInt().coerceIn(0, totalChunks - 1)
+        var index = ChunkPlanner.startIndex(offset, totalChunks, CHUNK_SIZE.toLong())
         val folderPart = folderIds[id]?.let { it.toRequestBody("text/plain".toMediaType()) }
         val namePart = item.name.toRequestBody("text/plain".toMediaType())
         val idPart = uploadId.toRequestBody("text/plain".toMediaType())

@@ -30,21 +30,23 @@ fun StarredScreen(
     nav: androidx.navigation.NavController? = null
 ) {
     val files by vm.files.collectAsState()
+    val loading by vm.loading.collectAsState()
     LaunchedEffect(Unit) { vm.loadStarred() }
     Column(Modifier.fillMaxSize().padding(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onMenu, modifier = Modifier.size(40.dp)) {
-                Icon(Icons.Filled.Menu, "Menu", tint = Color.White)
+            IconButton(onClick = onMenu, modifier = Modifier.size(48.dp)) {
+                Icon(Icons.Filled.Menu, "Menu", tint = MaterialTheme.colorScheme.onSurface)
             }
-            Text("Starred", style = MaterialTheme.typography.titleSmall, color = Color.White)
+            Text("Starred", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
         }
         DriveItemsList(
             files,
-            "Belum ada yang di-star",
+            "No starred files yet",
             onItemClick = {
                 val file = it as? com.ravaa.drive.data.api.DriveFile ?: return@DriveItemsList
                 nav?.navigate(com.ravaa.drive.presentation.drive.viewerRoute(file, files))
             },
+            isLoading = loading,
             imageLoader = vm.imageLoader,
             thumbUrl = vm::thumbUrl
         )

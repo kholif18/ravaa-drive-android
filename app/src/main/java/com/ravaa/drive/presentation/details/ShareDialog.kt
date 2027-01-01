@@ -42,17 +42,17 @@ fun ShareDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Share link", color = Color.White) },
+        title = { Text("Share link", color = MaterialTheme.colorScheme.onSurface) },
         text = {
             Column(Modifier.fillMaxWidth()) {
-                Text(itemName, color = Color.White.copy(0.75f), style = MaterialTheme.typography.bodySmall, maxLines = 2)
+                Text(itemName, color = MaterialTheme.colorScheme.onSurface.copy(0.75f), style = MaterialTheme.typography.bodySmall, maxLines = 2)
                 Spacer(Modifier.height(12.dp))
                 when {
                     loading -> {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
                             Spacer(Modifier.width(12.dp))
-                            Text("Membuat link...", color = Color.White.copy(0.75f), style = MaterialTheme.typography.bodySmall)
+                            Text("Membuat link...", color = MaterialTheme.colorScheme.onSurface.copy(0.75f), style = MaterialTheme.typography.bodySmall)
                         }
                     }
                     link != null -> {
@@ -62,7 +62,7 @@ fun ShareDialog(
                             readOnly = true,
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth(),
-                            textStyle = MaterialTheme.typography.bodySmall.copy(color = Color.White)
+                            textStyle = MaterialTheme.typography.bodySmall.copy(color = MaterialTheme.colorScheme.onSurface)
                         )
                         Spacer(Modifier.height(8.dp))
                         Button(
@@ -77,7 +77,7 @@ fun ShareDialog(
                             Text("Salin link")
                         }
                         Spacer(Modifier.height(4.dp))
-                        Text("Siapa pun dengan link bisa melihat", color = Color.White.copy(0.6f), style = MaterialTheme.typography.labelSmall)
+                        Text("Siapa pun dengan link bisa melihat", color = MaterialTheme.colorScheme.onSurface.copy(0.6f), style = MaterialTheme.typography.labelSmall)
                     }
                     else -> Text(error ?: "Gagal", color = Color(0xFFF87171), style = MaterialTheme.typography.bodySmall)
                 }

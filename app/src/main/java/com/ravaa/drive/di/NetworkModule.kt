@@ -7,6 +7,7 @@ import com.ravaa.drive.data.api.AuthApi
 import com.ravaa.drive.data.api.DriveApi
 import com.ravaa.drive.data.api.NotesApi
 import com.ravaa.drive.data.api.TodosApi
+import com.ravaa.drive.data.api.lenientGson
 import com.ravaa.drive.data.datastore.TokenDataStore
 import dagger.Module
 import dagger.Provides
@@ -96,7 +97,9 @@ object NetworkModule {
 
     @Provides @Singleton
     fun provideRetrofit(baseUrl: String, client: OkHttpClient): Retrofit =
-        Retrofit.Builder().baseUrl(baseUrl).client(client).addConverterFactory(GsonConverterFactory.create()).build()
+        // Gson lenient (B1): fileSize dkk. bisa datang sebagai string desimal.
+        Retrofit.Builder().baseUrl(baseUrl).client(client)
+            .addConverterFactory(GsonConverterFactory.create(lenientGson())).build()
 
     @Provides @Singleton fun provideAuthApi(retrofit: Retrofit): AuthApi = retrofit.create(AuthApi::class.java)
     @Provides @Singleton fun provideDriveApi(retrofit: Retrofit): DriveApi = retrofit.create(DriveApi::class.java)

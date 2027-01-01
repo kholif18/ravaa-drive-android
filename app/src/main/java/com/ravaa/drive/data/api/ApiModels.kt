@@ -17,8 +17,15 @@ data class ApiUser(
     val id: String = "",
     val email: String = "",
     val fullName: String? = null,
-    val role: String = "user"
+    val role: String = "user",
+    /** Hanya ada di GET /api/auth/me (B6) — storageLimit/Used dikirim string. */
+    val avatarPath: String? = null,
+    val storageLimit: Long = 0L,
+    val storageUsed: Long = 0L
 )
+
+/** GET /api/auth/me → data: { user } (B6 — bukan user langsung). */
+data class MeData(val user: ApiUser? = null)
 
 // ---------- Auth (POST /api/auth/mobile-login) ----------
 
@@ -53,7 +60,13 @@ data class DriveFile(
     val ownerId: String? = null,
     val isStarred: Boolean = false,
     val updatedAt: String? = null,
-    val createdAt: String? = null
+    val createdAt: String? = null,
+    val isTrashed: Boolean = false,
+    /** Metadata "Shared with me" (B2) — hanya ada di GET /api/files/shared. */
+    val share: ShareMeta? = null,
+    /** Tanda share di listing umum (B3, attach_share_marks di server). */
+    val shared: Boolean? = null,
+    val shareTypes: List<String>? = null
 )
 
 data class DriveFolder(
@@ -61,7 +74,31 @@ data class DriveFolder(
     val name: String = "",
     val parentId: String? = null,
     val ownerId: String? = null,
-    val updatedAt: String? = null
+    val updatedAt: String? = null,
+    val createdAt: String? = null,
+    val isTrashed: Boolean = false,
+    /** Hitungan isi dari server (B7) — di list = seluruh relasi. */
+    val _count: FolderCount? = null,
+    /** Metadata "Shared with me" (B2). */
+    val share: ShareMeta? = null,
+    /** Tanda share di listing umum (B3). */
+    val shared: Boolean? = null,
+    val shareTypes: List<String>? = null
+)
+
+/** Jumlah isi folder dari server (`_count`). */
+data class FolderCount(val files: Int = 0, val children: Int = 0)
+
+/** Pemilik share — tampil di "Shared with me" (B2). */
+data class ShareUser(val id: String = "", val fullName: String? = null, val email: String? = null)
+
+/** Metadata share per item dari GET /api/files/shared (B2). */
+data class ShareMeta(
+    val id: String = "",
+    val permission: String? = null,
+    val createdAt: String? = null,
+    val sharedBy: ShareUser? = null,
+    val sharedWithGroupId: String? = null
 )
 
 /** Dipakai list files, search, trash (field yang tidak ada diabaikan Gson). */
@@ -99,11 +136,13 @@ data class StorageStats(
 )
 
 data class UploadResult(
+    /** Bentuk nyata server v2: data: { file } (terverifikasi smoke runtime). */
+    val file: DriveFile? = null,
     val id: String? = null,
     val name: String? = null
 )
 
-data class FileDetail(val file: DriveFile? = null)
+data class FileDetail(val file: DriveFile? = null, val canEdit: Boolean = false)
 
 data class FileVersion(
     val id: String = "",
@@ -117,7 +156,11 @@ data class ShareInfo(val shareToken: String? = null)
 
 data class ShareResult(val share: ShareInfo? = null)
 
-data class VersionList(val versions: List<FileVersion> = emptyList())
+data class VersionList(
+    val current: DriveFile? = null,
+    val versions: List<FileVersion> = emptyList(),
+    val canDeleteVersions: Boolean = false
+)
 
 /** Chunked upload — GET status: { offset }. POST per-chunk: { offset, received } / terakhir: { file }. */
 data class ChunkStatus(val offset: Long = 0L)

@@ -45,6 +45,7 @@ fun FilesScreen(
     nav: androidx.navigation.NavController? = null
 ) {
     val files by vm.files.collectAsState()
+    val loading by vm.loading.collectAsState()
     var tab by remember(initialTab) { mutableIntStateOf(initialTab) }
 
     LaunchedEffect(tab) { if (tab == 0) vm.loadRecent() else vm.loadTrash() }
@@ -52,15 +53,15 @@ fun FilesScreen(
     GlassBackground {
         Column(Modifier.fillMaxSize().padding(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onMenu, modifier = Modifier.size(40.dp)) {
-                    Icon(Icons.Filled.Menu, "Menu", tint = Color.White)
+                IconButton(onClick = onMenu, modifier = Modifier.size(48.dp)) {
+                    Icon(Icons.Filled.Menu, "Menu", tint = MaterialTheme.colorScheme.onSurface)
                 }
-                Text("Files", style = MaterialTheme.typography.titleMedium, color = Color.White)
+                Text("Files", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
             }
             TabRow(
                 selectedTabIndex = tab,
                 containerColor = Color.Transparent,
-                contentColor = Color.White,
+                contentColor = MaterialTheme.colorScheme.onSurface,
                 indicator = { tabPositions ->
                     TabRowDefaults.SecondaryIndicator(
                         Modifier.tabIndicatorOffset(tabPositions[tab]),
@@ -71,12 +72,12 @@ fun FilesScreen(
                 Tab(
                     selected = tab == 0,
                     onClick = { tab = 0 },
-                    text = { Text("Recent", color = if (tab == 0) Color.White else Color.White.copy(0.6f)) }
+                    text = { Text("Recent", color = if (tab == 0) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(0.6f)) }
                 )
                 Tab(
                     selected = tab == 1,
                     onClick = { tab = 1 },
-                    text = { Text("Trash", color = if (tab == 1) Color.White else Color.White.copy(0.6f)) }
+                    text = { Text("Trash", color = if (tab == 1) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(0.6f)) }
                 )
             }
             var trashItem by remember { mutableStateOf<Any?>(null) }
@@ -85,24 +86,27 @@ fun FilesScreen(
                 nav?.navigate(com.ravaa.drive.presentation.drive.viewerRoute(file, files))
             }
             if (tab == 0) {
-                DriveItemsList(files, "Belum ada aktivitas", onItemClick = { view(it) }, imageLoader = vm.imageLoader, thumbUrl = vm::thumbUrl)
+                DriveItemsList(files, "No recent activity", onItemClick = { view(it) }, imageLoader = vm.imageLoader, thumbUrl = vm::thumbUrl, isLoading = loading)
             } else {
                 DriveItemsList(
                     files,
-                    "Trash kosong",
+                    "Trash is empty",
                     onItemClick = { trashItem = it },
                     imageLoader = vm.imageLoader,
                     thumbUrl = vm::thumbUrl,
+                    isLoading = loading,
                     trailing = { f ->
-                        // Folder di trash: aksi restore permanen belum didukung API (lihat saja)
-                        val file = f as? com.ravaa.drive.data.api.DriveFile ?: return@DriveItemsList
-                        val id = file.id
+                        // File & folder sama-sama bisa direstore/dihapus permanen
+                        // lewat bulk trash API v2 (Fase 3).
+                        val id = (f as? com.ravaa.drive.data.api.DriveFile)?.id
+                            ?: (f as? com.ravaa.drive.data.api.DriveFolder)?.id
+                            ?: return@DriveItemsList
                         Row {
-                            IconButton(onClick = { vm.restoreFile(id) }, modifier = Modifier.size(36.dp)) {
+                            IconButton(onClick = { vm.restoreFile(id) }, modifier = Modifier.size(48.dp)) {
                                 Icon(Icons.Filled.Restore, "Restore", tint = Color(0xFF34D399))
                             }
-                            IconButton(onClick = { vm.deletePermanent(id) }, modifier = Modifier.size(36.dp)) {
-                                Icon(Icons.Filled.Delete, "Delete", tint = Color(0xFFF87171))
+                            IconButton(onClick = { vm.deletePermanentItem(id) }, modifier = Modifier.size(48.dp)) {
+                                Icon(Icons.Filled.Delete, "Delete permanently", tint = Color(0xFFF87171))
                             }
                         }
                     }
@@ -110,9 +114,9 @@ fun FilesScreen(
             }
             // Spacer agar konten tidak tertutup nav bar: ditangani padding scaffold
             Text(
-                if (tab == 0) "File yang baru diubah" else "Item di trash 30 hari lalu dihapus permanen",
+                if (tab == 0) "Recently changed files" else "Items in Trash are permanently deleted after 30 days",
                 style = MaterialTheme.typography.labelSmall,
-                color = Color.White.copy(0.5f),
+                color = MaterialTheme.colorScheme.onSurface.copy(0.5f),
                 modifier = Modifier.padding(vertical = 8.dp)
             )
             trashItem?.let { item ->

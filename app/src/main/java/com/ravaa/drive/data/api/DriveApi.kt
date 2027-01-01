@@ -45,6 +45,14 @@ interface DriveApi {
     @GET("api/files/trash")
     suspend fun trash(): DriveListResponse
 
+    /**
+     * Restore/hapus permanen massal (file + folder) — PATCH {ids, action}.
+     * Respons v2: {success, message} tanpa data; dipakai Undo trash (Fase 3)
+     * dan restore folder yang tidak bisa lewat PATCH file per item.
+     */
+    @PATCH("api/files/trash")
+    suspend fun trashBulk(@Body body: Map<String, @JvmSuppressWildcards Any>): ApiResponse<Map<String, String>>
+
     /** { totalFiles, totalSize, storageLimit, storageUsed, categories, percent }. */
     @GET("api/files/storage-stats")
     suspend fun storageStats(): ApiResponse<StorageStats>
@@ -72,12 +80,17 @@ interface DriveApi {
 
     // ---------- Tulis ----------
 
-    /** Upload kecil (multipart: file + folderId opsional). File besar: pakai chunk. */
+    /**
+     * Upload kecil (multipart: file + folderId opsional).
+     * Nama duplikat tanpa [mode] → HTTP 409 {conflict:{name}}; ulangi dengan
+     * mode="overwrite" (jadi versi baru) atau "keep-both" (nama dedupe) (B4).
+     */
     @Multipart
     @POST("api/files/upload")
     suspend fun upload(
         @Part file: MultipartBody.Part,
-        @Part("folderId") folderId: RequestBody? = null
+        @Part("folderId") folderId: RequestBody? = null,
+        @Part("mode") mode: RequestBody? = null
     ): ApiResponse<UploadResult>
 
     /** Offset byte yang sudah diterima server (untuk resume). */
@@ -119,9 +132,9 @@ interface DriveApi {
     @GET("api/files/{id}/versions")
     suspend fun versions(@Path("id") id: String): ApiResponse<VersionList>
 
-    /** Kembalikan versi jadi aktif. */
-    @POST("api/files/{id}/versions/{versionId}")
-    suspend fun restoreVersion(@Path("id") id: String, @Path("versionId") versionId: String): ApiResponse<Map<String, String>>
+    /** Kembalikan versi jadi aktif → data: { file } (B5, path kanonik /restore). */
+    @POST("api/files/{id}/versions/{versionId}/restore")
+    suspend fun restoreVersion(@Path("id") id: String, @Path("versionId") versionId: String): ApiResponse<FileDetail>
 
     /** Buat link publik LINK (view): { fileId/folderId, permission, visibility } → { share }. */
     @POST("api/share")

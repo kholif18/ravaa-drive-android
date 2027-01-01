@@ -38,16 +38,33 @@ fun SettingsScreen(
     val saved by vm.saved.collectAsState()
     val storage by vm.storage.collectAsState()
     val cacheSize by vm.cacheSize.collectAsState()
+    val testing by vm.testing.collectAsState()
+    val testResult by vm.testResult.collectAsState()
+    val email by session.email.collectAsState()
 
     GlassBackground {
         Column(Modifier.fillMaxSize().padding(12.dp).verticalScroll(rememberScrollState())) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onMenu, modifier = Modifier.size(40.dp)) {
+                IconButton(onClick = onMenu, modifier = Modifier.size(48.dp)) {
                     Icon(Icons.Filled.Menu, "Menu")
                 }
                 Text("Settings", style = MaterialTheme.typography.titleMedium)
             }
             Spacer(Modifier.height(8.dp))
+
+            // Account (ringkas, tanpa paragraf)
+            Box(Modifier.fillMaxWidth().glassCard(20.dp).padding(16.dp)) {
+                Column {
+                    Text("Account", style = MaterialTheme.typography.titleSmall)
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        email.takeIf { !it.isNullOrBlank() } ?: "Not signed in",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurface.copy(0.7f)
+                    )
+                }
+            }
+            Spacer(Modifier.height(12.dp))
 
             // Server
             Box(Modifier.fillMaxWidth().glassCard(20.dp).padding(16.dp)) {
@@ -58,7 +75,7 @@ fun SettingsScreen(
                         value = server,
                         onValueChange = { vm.setServer(it) },
                         label = { Text("Server URL") },
-                        placeholder = { Text(BuildConfig.DRIVE_BASE_URL) },
+                        placeholder = { Text("https://drive.example.com") },
                         singleLine = true,
                         shape = RoundedCornerShape(16.dp),
                         modifier = Modifier.fillMaxWidth()
@@ -69,12 +86,25 @@ fun SettingsScreen(
                         Button(onClick = {
                             loggingOut = true
                             vm.saveServerAndLogout { session.logout(onLoggedOut) }
-                        }) { Text("Simpan") }
+                        }) { Text("Save") }
+                        Spacer(Modifier.width(8.dp))
+                        OutlinedButton(
+                            onClick = { vm.testConnection() },
+                            enabled = !testing
+                        ) { Text(if (testing) "Testing…" else "Test connection") }
                         Spacer(Modifier.width(8.dp))
                         Text(
-                            if (loggingOut) "Menyimpan..." else if (saved) "Tersimpan" else "Ganti server = login ulang",
+                            if (loggingOut) "Saving…" else if (saved) "Saved" else "Changing server signs you out",
                             style = MaterialTheme.typography.labelSmall,
-                            color = Color.White.copy(0.6f)
+                            color = MaterialTheme.colorScheme.onSurface.copy(0.6f)
+                        )
+                    }
+                    testResult?.let { result ->
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            result,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (result.startsWith("Connected")) Color(0xFF34D399) else Color(0xFFF87171)
                         )
                     }
                 }
@@ -88,7 +118,7 @@ fun SettingsScreen(
                     Spacer(Modifier.height(8.dp))
                     val st = storage
                     if (st == null) {
-                        Text("Memuat...", style = MaterialTheme.typography.bodySmall, color = Color.White.copy(0.6f))
+                        Text("Loading…", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurface.copy(0.6f))
                     } else {
                         val pct = if (st.limit > 0) (st.used.toDouble() / st.limit).coerceIn(0.0, 1.0).toFloat() else 0f
                         LinearProgressIndicator(progress = { pct }, modifier = Modifier.fillMaxWidth().height(6.dp))
@@ -96,7 +126,7 @@ fun SettingsScreen(
                         Text(
                             "${formatFileSize(st.used)} of ${formatFileSize(st.limit)} • ${st.count} files",
                             style = MaterialTheme.typography.bodySmall,
-                            color = Color.White.copy(0.6f)
+                            color = MaterialTheme.colorScheme.onSurface.copy(0.6f)
                         )
                     }
                 }
@@ -111,13 +141,13 @@ fun SettingsScreen(
                         Text(
                             formatFileSize(cacheSize),
                             style = MaterialTheme.typography.bodySmall,
-                            color = Color.White.copy(0.6f)
+                            color = MaterialTheme.colorScheme.onSurface.copy(0.6f)
                         )
                     }
                     OutlinedButton(onClick = { vm.clearCache() }) {
                         Icon(Icons.Filled.Delete, null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("Bersihkan")
+                        Text("Clear")
                     }
                 }
             }
@@ -129,7 +159,7 @@ fun SettingsScreen(
                     Text("About", style = MaterialTheme.typography.titleSmall)
                     Spacer(Modifier.height(4.dp))
                     Text("Ravaa Drive ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})", style = MaterialTheme.typography.bodySmall)
-                    Text("Personal cloud • Drive • Notes • Tasks", style = MaterialTheme.typography.bodySmall, color = Color.White.copy(0.6f))
+                    Text("Personal cloud storage", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurface.copy(0.6f))
                 }
             }
             Spacer(Modifier.height(16.dp))
@@ -138,7 +168,7 @@ fun SettingsScreen(
                 onClick = { session.logout(onLoggedOut) },
                 modifier = Modifier.fillMaxWidth(),
                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF7F1D1D))
-            ) { Text("Logout") }
+            ) { Text("Sign out") }
             Spacer(Modifier.height(12.dp))
         }
     }

@@ -25,6 +25,9 @@ android {
         compose = true
         buildConfig = true
     }
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
+    }
     buildTypes {
         debug {
             // Ujicoba via USB: `adb reverse tcp:2713 tcp:2713`, HP akses localhost laptop.
@@ -66,6 +69,9 @@ dependencies {
     implementation("androidx.hilt:hilt-work:1.1.0")
     // Coil
     implementation("io.coil-kt:coil-compose:2.5.0")
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.robolectric:robolectric:4.14.1")
+    testImplementation("androidx.work:work-testing:2.9.0")
     // Pull-to-refresh (Drive-style)
     implementation("com.google.accompanist:accompanist-swiperefresh:0.34.0")
     // Video player (ExoPlayer via Media3)

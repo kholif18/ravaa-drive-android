@@ -30,14 +30,14 @@ fun VersionsSheet(
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        containerColor = Color(0xFF141414).copy(alpha = 0.95f)
+        containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.95f)
     ) {
         Column(Modifier.padding(horizontal = 20.dp).fillMaxWidth()) {
-            Text("Version history", style = MaterialTheme.typography.titleMedium, color = Color.White)
-            Text(fileName, style = MaterialTheme.typography.bodySmall, color = Color.White.copy(0.6f), maxLines = 1)
+            Text("Version history", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+            Text(fileName, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurface.copy(0.6f), maxLines = 1)
             Spacer(Modifier.height(12.dp))
             if (versions.isEmpty()) {
-                Text("Belum ada versi lama", color = Color.White.copy(0.6f), style = MaterialTheme.typography.bodySmall)
+                Text("Belum ada versi lama", color = MaterialTheme.colorScheme.onSurface.copy(0.6f), style = MaterialTheme.typography.bodySmall)
             } else {
                 LazyColumn(
                     modifier = Modifier.heightIn(max = 320.dp),
@@ -46,12 +46,12 @@ fun VersionsSheet(
                     items(versions) { v ->
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
-                                Text(formatDate(v.createdAt).ifBlank { v.id.take(8) }, color = Color.White, style = MaterialTheme.typography.bodyMedium)
-                                Text(formatFileSize(v.fileSize), color = Color.White.copy(0.6f), style = MaterialTheme.typography.bodySmall)
+                                Text(formatDate(v.createdAt).ifBlank { v.id.take(8) }, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.bodyMedium)
+                                Text(formatFileSize(v.fileSize), color = MaterialTheme.colorScheme.onSurface.copy(0.6f), style = MaterialTheme.typography.bodySmall)
                             }
                             TextButton(onClick = { vm.restoreVersion(fileId, v.id) }) { Text("Kembalikan") }
                         }
-                        HorizontalDivider(color = Color.White.copy(0.08f))
+                        HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(0.08f))
                     }
                 }
             }

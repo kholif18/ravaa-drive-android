@@ -18,7 +18,7 @@ interface AuthApi {
     @POST("api/auth/token")
     suspend fun validateToken(@Body body: Map<String, String>): ApiResponse<TokenInfo>
 
-    /** Profil user login (butuh Bearer). */
+    /** Profil user login (butuh Bearer) → data: { user } (B6). */
     @GET("api/auth/me")
-    suspend fun me(): ApiResponse<ApiUser>
+    suspend fun me(): ApiResponse<MeData>
 }

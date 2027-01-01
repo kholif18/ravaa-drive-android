@@ -50,7 +50,7 @@ fun FileDetailsSheet(
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        containerColor = Color(0xFF141414).copy(alpha = 0.95f)
+        containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.95f)
     ) {
         Column(Modifier.padding(horizontal = 20.dp).fillMaxWidth()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -62,16 +62,16 @@ fun FileDetailsSheet(
                 )
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(name, style = MaterialTheme.typography.titleMedium, maxLines = 2, color = Color.White)
+                    Text(name, style = MaterialTheme.typography.titleMedium, maxLines = 2, color = MaterialTheme.colorScheme.onSurface)
                     Text(
                         if (isFolder) "Folder" else "${formatFileSize((item as DriveFile).fileSize)} • ${formatDate(item.updatedAt)}",
                         style = MaterialTheme.typography.bodySmall,
-                        color = Color.White.copy(0.7f)
+                        color = MaterialTheme.colorScheme.onSurface.copy(0.7f)
                     )
                 }
             }
             Spacer(Modifier.height(16.dp))
-            HorizontalDivider(color = Color.White.copy(0.08f))
+            HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(0.08f))
             if (trashMode) {
                 SheetAction(Icons.Filled.Restore, "Restore", tint = Color(0xFF34D399)) { onRestore(id); onDismiss() }
                 SheetAction(Icons.Filled.Delete, "Delete permanently", tint = Color(0xFFF87171)) { onDeletePermanent(id); onDismiss() }
@@ -105,9 +105,9 @@ private fun SheetAction(
 ) {
     TextButton(onClick = onClick, modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(vertical = 12.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Icon(icon, null, tint = tint ?: Color.White.copy(0.9f))
+            Icon(icon, null, tint = tint ?: MaterialTheme.colorScheme.onSurface.copy(0.9f))
             Spacer(Modifier.width(16.dp))
-            Text(label, color = tint ?: Color.White.copy(0.9f))
+            Text(label, color = tint ?: MaterialTheme.colorScheme.onSurface.copy(0.9f))
         }
     }
 }

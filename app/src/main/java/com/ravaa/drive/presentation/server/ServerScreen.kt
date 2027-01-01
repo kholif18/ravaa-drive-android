@@ -35,12 +35,12 @@ fun ServerScreen(onConnected: () -> Unit, vm: ServerViewModel = hiltViewModel())
     fun submit() { if (!checking) vm.connect { onConnected() } }
 
     val fieldColors = OutlinedTextFieldDefaults.colors(
-        focusedContainerColor = Color.White.copy(0.06f),
-        unfocusedContainerColor = Color.White.copy(0.04f),
+        focusedContainerColor = MaterialTheme.colorScheme.onSurface.copy(0.06f),
+        unfocusedContainerColor = MaterialTheme.colorScheme.onSurface.copy(0.04f),
         focusedBorderColor = Color(0xFF3B82F6),
-        unfocusedBorderColor = Color.White.copy(0.14f),
-        focusedTextColor = Color.White,
-        unfocusedTextColor = Color.White,
+        unfocusedBorderColor = MaterialTheme.colorScheme.onSurface.copy(0.14f),
+        focusedTextColor = MaterialTheme.colorScheme.onSurface,
+        unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
         cursorColor = Color(0xFF3B82F6)
     )
 
@@ -58,11 +58,11 @@ fun ServerScreen(onConnected: () -> Unit, vm: ServerViewModel = hiltViewModel())
                         modifier = Modifier.size(72.dp).clip(RoundedCornerShape(22.dp))
                     )
                     Spacer(Modifier.height(16.dp))
-                    Text("Connect to server", style = MaterialTheme.typography.headlineSmall, color = Color.White)
+                    Text("Connect to server", style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onSurface)
                     Text(
                         "Server Ravaa Drive kamu",
                         style = MaterialTheme.typography.bodySmall,
-                        color = Color.White.copy(0.6f),
+                        color = MaterialTheme.colorScheme.onSurface.copy(0.6f),
                         textAlign = TextAlign.Center
                     )
                     Spacer(Modifier.height(24.dp))
@@ -70,7 +70,7 @@ fun ServerScreen(onConnected: () -> Unit, vm: ServerViewModel = hiltViewModel())
                         value = url,
                         onValueChange = { vm.setUrl(it) },
                         label = { Text("Server URL") },
-                        placeholder = { Text("http://192.168.x.x:2713", color = Color.White.copy(0.4f)) },
+                        placeholder = { Text("http://192.168.x.x:2713", color = MaterialTheme.colorScheme.onSurface.copy(0.4f)) },
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true,
                         shape = RoundedCornerShape(20.dp),

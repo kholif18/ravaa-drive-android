@@ -12,21 +12,27 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import javax.inject.Inject
 import javax.inject.Singleton
 
+/** Abstraksi status online agar DriveRepository bisa difake di unit test. */
+interface OnlineStatusProvider {
+    fun isOnlineNow(): Boolean
+    val isOnline: Flow<Boolean>
+}
+
 /** Status koneksi internet (untuk banner offline + pemicu sync). */
 @Singleton
 class ConnectivityObserver @Inject constructor(
     @ApplicationContext private val ctx: Context
-) {
+) : OnlineStatusProvider {
     private val cm = ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
 
-    fun isOnlineNow(): Boolean {
+    override fun isOnlineNow(): Boolean {
         val net = cm.activeNetwork ?: return false
         val caps = cm.getNetworkCapabilities(net) ?: return false
         return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
             caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
     }
 
-    val isOnline: Flow<Boolean> = callbackFlow {
+    override val isOnline: Flow<Boolean> = callbackFlow {
         val cb = object : ConnectivityManager.NetworkCallback() {
             override fun onAvailable(network: Network) { trySend(isOnlineNow()) }
             override fun onLost(network: Network) { trySend(isOnlineNow()) }

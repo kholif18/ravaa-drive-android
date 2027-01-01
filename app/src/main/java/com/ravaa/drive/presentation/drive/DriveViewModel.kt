@@ -23,6 +23,7 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import retrofit2.HttpException
+import com.ravaa.drive.util.ErrorMessages
 import javax.inject.Inject
 
 private enum class View { FOLDER, STARRED, RECENT, TRASH }
@@ -85,12 +86,12 @@ class DriveViewModel @Inject constructor(
             _files.value = (res.data?.folders ?: emptyList()) + (res.data?.files ?: emptyList())
             _error.value = null
         } else {
-            _error.value = res.error ?: "Gagal memuat"
+            _error.value = ErrorMessages.fromMessage(res.error ?: "Failed to load.")
         }
     }
 
     private fun applyFailure(e: Exception) {
-        _error.value = if (e is HttpException && e.code() == 401) "SESSION_EXPIRED" else e.message ?: "Error"
+        _error.value = ErrorMessages.userMessage(e)
     }
 
     private fun observe() {
@@ -267,7 +268,43 @@ class DriveViewModel @Inject constructor(
 
     fun restoreFile(id: String) {
         viewModelScope.launch {
-            try { repo.restore(id) } catch (e: Exception) { applyFailure(e) }
+            // Bulk restore v2 menangani file DAN folder sekaligus (Fase 3).
+            try {
+                val res = api.trashBulk(mapOf("ids" to listOf(id), "action" to "restore"))
+                if (!res.success) throw IllegalStateException(res.error ?: "Restore failed")
+                // Cache lokal file langsung ikut bersih bila ada.
+                runCatching { repo.restore(id) }
+                loadTrash()
+            } catch (e: Exception) { applyFailure(e) }
+        }
+    }
+
+    /** Hapus permanen file/folder via bulk delete v2 (Fase 3, layar Trash). */
+    fun deletePermanentItem(id: String) {
+        viewModelScope.launch {
+            try {
+                val res = api.trashBulk(mapOf("ids" to listOf(id), "action" to "delete"))
+                if (!res.success) throw IllegalStateException(res.error ?: "Delete failed")
+                dbDeleteCache(id)
+                loadTrash()
+            } catch (e: Exception) { applyFailure(e) }
+        }
+    }
+
+    private suspend fun dbDeleteCache(id: String) {
+        runCatching { repo.removeFromCache(id) }
+    }
+
+    /** Undo untuk trash dari detail/selection (Fase 3): restore massal. */
+    fun undoTrash(ids: List<String>) {
+        viewModelScope.launch {
+            try {
+                val res = api.trashBulk(mapOf("ids" to ids, "action" to "restore"))
+                if (!res.success) throw IllegalStateException(res.error ?: "Undo failed")
+                ids.forEach { runCatching { repo.restore(it) } }
+                _selectedIds.value = emptySet()
+                load(currentFolderId())
+            } catch (e: Exception) { applyFailure(e) }
         }
     }
 
@@ -357,7 +394,7 @@ class DriveViewModel @Inject constructor(
             try {
                 val res = api.versions(id)
                 _versions.value = if (res.success) res.data?.versions ?: emptyList() else emptyList()
-                if (!res.success) _error.value = res.error
+                if (!res.success) _error.value = ErrorMessages.fromMessage(res.error)
             } catch (e: Exception) { applyFailure(e) }
         }
     }
@@ -369,7 +406,7 @@ class DriveViewModel @Inject constructor(
                 if (res.success) {
                     loadVersions(fileId)
                     load(currentFolderId())
-                } else _error.value = res.error
+                } else _error.value = ErrorMessages.fromMessage(res.error)
             } catch (e: Exception) { applyFailure(e) }
         }
     }
@@ -402,6 +439,38 @@ class DriveViewModel @Inject constructor(
                 }
                 _selectedIds.value = emptySet()
                 load(currentFolderId())
+            } catch (e: Exception) { applyFailure(e) }
+        }
+    }
+
+    /** Selection bar (Fase 3): tandai semua berkas terpilih sebagai starred. */
+    fun starSelected() {
+        val ids = _selectedIds.value
+        if (ids.isEmpty()) return
+        viewModelScope.launch {
+            try {
+                _files.value.filterIsInstance<DriveFile>()
+                    .filter { it.id in ids }
+                    .forEach { repo.setStarred(it.id, true) }
+                _selectedIds.value = emptySet()
+                load(currentFolderId())
+            } catch (e: Exception) { applyFailure(e) }
+        }
+    }
+
+    /** Selection bar (Fase 3): unduh semua berkas terpilih ke Downloads. */
+    fun downloadSelected(onDone: (String) -> Unit) {
+        val ids = _selectedIds.value
+        if (ids.isEmpty()) return
+        viewModelScope.launch {
+            try {
+                val targets = _files.value.filterIsInstance<DriveFile>().filter { it.id in ids }
+                targets.forEach { downloadToPublic(it.id, it.name, it.mimeType) }
+                onDone(
+                    if (targets.size == 1) "Saved to Download: ${targets.first().name}"
+                    else "Saved ${targets.size} files to Download"
+                )
+                _selectedIds.value = emptySet()
             } catch (e: Exception) { applyFailure(e) }
         }
     }

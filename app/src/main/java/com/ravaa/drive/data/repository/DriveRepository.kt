@@ -6,7 +6,7 @@ import com.ravaa.drive.data.api.DriveFolder
 import com.ravaa.drive.data.db.AppDatabase
 import com.ravaa.drive.data.db.CachedItem
 import com.ravaa.drive.data.db.PendingOp
-import com.ravaa.drive.data.sync.ConnectivityObserver
+import com.ravaa.drive.data.sync.OnlineStatusProvider
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import org.json.JSONObject
@@ -23,7 +23,7 @@ import javax.inject.Singleton
 class DriveRepository @Inject constructor(
     private val api: DriveApi,
     private val db: AppDatabase,
-    private val connectivity: ConnectivityObserver
+    private val connectivity: OnlineStatusProvider
 ) {
     fun isOnline(): Boolean = connectivity.isOnlineNow()
     fun observeOnline(): Flow<Boolean> = connectivity.isOnline
@@ -138,6 +138,11 @@ class DriveRepository @Inject constructor(
         val res = api.updateFile(id, mapOf("isTrashed" to false))
         if (!res.success) throw IllegalStateException(res.error ?: "Gagal")
         db.cache().setTrashed(id, false)
+    }
+
+    /** Buang item dari cache lokal saja (setelah hapus permanen via bulk API). */
+    suspend fun removeFromCache(id: String) {
+        db.cache().delete(id)
     }
 
     suspend fun deletePermanent(id: String) {

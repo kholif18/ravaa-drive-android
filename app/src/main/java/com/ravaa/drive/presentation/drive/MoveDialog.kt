@@ -30,30 +30,30 @@ fun MoveDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Pindah ke...", color = Color.White) },
+        title = { Text("Pindah ke...", color = MaterialTheme.colorScheme.onSurface) },
         text = {
             Column(Modifier.fillMaxWidth().heightIn(max = 320.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (trail.size > 1) {
-                        IconButton(onClick = { trail = trail.dropLast(1) }, modifier = Modifier.size(36.dp)) {
-                            Icon(Icons.Filled.ArrowBack, "Kembali", tint = Color.White)
+                        IconButton(onClick = { trail = trail.dropLast(1) }, modifier = Modifier.size(48.dp)) {
+                            Icon(Icons.Filled.ArrowBack, "Kembali", tint = MaterialTheme.colorScheme.onSurface)
                         }
                     }
                     Text(
                         trail.map { it.second }.joinToString(" / "),
                         style = MaterialTheme.typography.bodySmall,
-                        color = Color.White.copy(0.75f),
+                        color = MaterialTheme.colorScheme.onSurface.copy(0.75f),
                         maxLines = 2
                     )
                 }
                 Spacer(Modifier.height(8.dp))
                 if (folders.isEmpty()) {
-                    Text("Tidak ada subfolder", style = MaterialTheme.typography.bodySmall, color = Color.White.copy(0.6f))
+                    Text("Tidak ada subfolder", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurface.copy(0.6f))
                 } else {
                     LazyColumn {
                         items(folders) { f ->
                             ListItem(
-                                headlineContent = { Text(f.name, color = Color.White, maxLines = 1) },
+                                headlineContent = { Text(f.name, color = MaterialTheme.colorScheme.onSurface, maxLines = 1) },
                                 leadingContent = { Icon(Icons.Filled.Folder, null, tint = Color(0xFF60A5FA)) },
                                 modifier = Modifier.clickable { trail = trail + (f.id to f.name) }
                             )
